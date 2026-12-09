@@ -19,9 +19,19 @@ import sys
 
 
 def linked(path):
-    """The libraries `path` links, as written in it."""
+    """The libraries `path` links, as written in it, each once. otool lists
+    them indented under a header naming the file, one header per architecture
+    in a universal file ("<path> (architecture arm64):"); the headers are not
+    libraries."""
     out = subprocess.run(["otool", "-L", path], check=True, capture_output=True, text=True).stdout
-    return [line.strip().split(" (")[0] for line in out.splitlines()[1:] if line.strip()]
+    names = []
+    for line in out.splitlines():
+        if not line[:1].isspace():
+            continue
+        name = line.strip().split(" (")[0]
+        if name and name not in names:
+            names.append(name)
+    return names
 
 
 def rpaths(path):
