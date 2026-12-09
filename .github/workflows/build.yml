@@ -68,7 +68,11 @@ jobs:
           foreach ($name in "gstreamer-1.0-msvc-x86_64-$version.msi", "gstreamer-1.0-devel-msvc-x86_64-$version.msi") {
             $file = Join-Path $env:RUNNER_TEMP $name
             Invoke-WebRequest "$base/$name" -OutFile $file
-            $expected = (Invoke-WebRequest "$base/$name.sha256sum").Content.Split(" ")[0]
+            # Saved and read as text: the server sends the sum as binary, which
+            # Invoke-WebRequest's .Content would give as bytes.
+            Invoke-WebRequest "$base/$name.sha256sum" -OutFile "$file.sha256sum"
+            $expected = [regex]::Match((Get-Content -Raw "$file.sha256sum"), "^[0-9A-Fa-f]{64}").Value
+            if (-not $expected) { throw "$name.sha256sum holds no SHA-256 sum" }
             if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $expected) { throw "$name does not match its checksum" }
             $p = Start-Process msiexec.exe -ArgumentList "/i `"$file`" /qn /norestart ADDLOCAL=ALL" -Wait -PassThru
             if ($p.ExitCode -ne 0) { throw "$name did not install ($($p.ExitCode))" }
