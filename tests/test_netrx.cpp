@@ -81,7 +81,8 @@ struct Rings
 /** Two streams on one port, told apart by destination; a third by source. */
 static void demultiplexesOnePort()
 {
-    auto rx = openRx("");
+    // On loopback, so the port it opens is not open to the network.
+    auto rx = openRx("127.0.0.1");
     CHECK(rx != nullptr);
     if (!rx)
         return;
@@ -104,7 +105,7 @@ static void demultiplexesOnePort()
     cc.source = ip("192.168.1.20");
     cc.rings = c.rings.get();
 
-    // Socket-free: the slots are configured without joining anything.
+    // The packets are injected; nothing arrives on the loopback socket.
     char err[160] = { 0 };
     const int sa = aes67_netrx_add_stream(rx.get(), &ca, err, sizeof err);
     const int sb = aes67_netrx_add_stream(rx.get(), &cb, err, sizeof err);
@@ -196,6 +197,11 @@ static void receivesFromTheWire()
     auto tx = socket(AF_INET, SOCK_DGRAM, 0);
     in_addr lo {};
     lo.s_addr = ip("127.0.0.1");
+    // Bound to loopback: unbound, the first send would bind every interface.
+    sockaddr_in local {};
+    local.sin_family = AF_INET;
+    local.sin_addr = lo;
+    CHECK_EQ(bind(tx, (sockaddr*) &local, sizeof local), 0);
     setsockopt(tx, IPPROTO_IP, IP_MULTICAST_IF, (const char*) &lo, sizeof lo);
     int one = 1;
     setsockopt(tx, IPPROTO_IP, IP_MULTICAST_LOOP, (const char*) &one, sizeof one);

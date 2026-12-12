@@ -104,7 +104,8 @@ static void streams()
     region->clock().publish(free);
 
     char rxErr[160] = { 0 };
-    std::unique_ptr<aes67_netrx_t, decltype(&aes67_netrx_close)> rx(aes67_netrx_open("", rxErr, sizeof rxErr), aes67_netrx_close);
+    // On loopback, so the ports its receivers open are not open to the network.
+    std::unique_ptr<aes67_netrx_t, decltype(&aes67_netrx_close)> rx(aes67_netrx_open("127.0.0.1", rxErr, sizeof rxErr), aes67_netrx_close);
     auto tx = NetTx::openDetached(region->clock(), [](int, uint32_t, uint16_t, const uint8_t*, size_t) {});
     CHECK(rx && tx);
     if (!rx || !tx)

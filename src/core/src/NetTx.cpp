@@ -352,6 +352,22 @@ std::unique_ptr<NetTx> NetTx::open(const std::string& ifaceIp, const ClockMap& c
         error = "socket failed";
         return nullptr;
     }
+#if defined(_WIN32)
+    // Sending on loopback (tests, one machine): bound to it, as libaes67's
+    // receiver is, so the socket is not open to the network. Unbound, the
+    // first send binds it to every interface. Other interfaces keep that.
+    if ((ntohl(iface) >> 24) == 127)
+    {
+        sockaddr_in local {};
+        local.sin_family = AF_INET;
+        local.sin_addr.s_addr = iface;
+        if (bind(impl->fd, (sockaddr*) &local, sizeof local) != 0)
+        {
+            error = "bind " + ifaceIp + " failed";
+            return nullptr;
+        }
+    }
+#endif
     if (iface != 0)
     {
         in_addr a {};
